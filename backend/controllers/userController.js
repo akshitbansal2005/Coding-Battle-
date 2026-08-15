@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import Match from '../models/Match.js';
 
@@ -32,6 +33,25 @@ export const getUserProfile = async (req, res) => {
       return res.status(404).json({ error: 'User profile not found' });
     }
 
+    // Determine if the requester is the owner of this profile
+    let isOwner = false;
+    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+      try {
+        const token = req.headers.authorization.split(' ')[1];
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret123');
+        if (decoded.id === user._id.toString()) {
+          isOwner = true;
+        }
+      } catch (err) {
+        // Ignored
+      }
+    }
+
+    const userObj = user.toObject();
+    if (!isOwner) {
+      delete userObj.email;
+    }
+
     // Get match history where user is player1 or player2
     const matches = await Match.find({
       $or: [{ player1: user._id }, { player2: user._id }],
@@ -49,7 +69,7 @@ export const getUserProfile = async (req, res) => {
     const winRate = totalMatches > 0 ? Math.round((user.wins / totalMatches) * 100) : 0;
 
     res.json({
-      user,
+      user: userObj,
       winRate,
       matches,
     });

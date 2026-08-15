@@ -17,7 +17,7 @@ export const AuthProvider = ({ children }) => {
         return;
       }
       try {
-        const res = await fetch('http://localhost:5000/api/users/me', {
+        const res = await fetch((process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000') + '/api/users/me', {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -88,13 +88,27 @@ export const AuthProvider = ({ children }) => {
     router.push('/login');
   };
 
+  const loginWithGoogle = async (accessToken) => {
+    setLoading(true);
+    try {
+      const data = await api.post('/auth/google', { access_token: accessToken });
+      localStorage.setItem('token', data.token);
+      setUser(data);
+      router.push('/dashboard');
+    } catch (err) {
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Merge partial updates into user state without a full refetch
   const updateUser = (partialUpdate) => {
     setUser((prev) => ({ ...prev, ...partialUpdate }));
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, loginWithGoogle, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

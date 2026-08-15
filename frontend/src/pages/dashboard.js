@@ -86,7 +86,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (!inQueue) return;
     const token = localStorage.getItem('token');
-    const s = io('http://localhost:5000', { auth: { token } });
+    const s = io(process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000', { auth: { token } });
     s.on('connect', () => s.emit('join-matchmaking', { platform, difficulty, topic, timeLimit }));
     s.on('queue-status', () => {});
     s.on('match-found', ({ roomCode }) => { s.disconnect(); setInQueue(false); router.push(`/match/${roomCode}`); });
@@ -102,7 +102,7 @@ export default function Dashboard() {
 
   const handleCreatePrivateLobby = () => {
     const token = localStorage.getItem('token');
-    const s = io('http://localhost:5000', { auth: { token } });
+    const s = io(process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000', { auth: { token } });
     s.on('connect', () => s.emit('create-private-room', { platform, difficulty, topic, timeLimit }));
     s.once('private-room-created', ({ roomCode }) => { s.disconnect(); router.push(`/match/${roomCode}`); });
     s.on('error-msg', (msg) => { alert(msg); s.disconnect(); });
@@ -116,7 +116,7 @@ export default function Dashboard() {
 
   const handleStartBotMatch = () => {
     const token = localStorage.getItem('token');
-    const s = io('http://localhost:5000', { auth: { token } });
+    const s = io(process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000', { auth: { token } });
     s.on('connect', () => s.emit('start-bot-match', { platform, difficulty, topic, timeLimit }));
     s.once('private-room-created', ({ roomCode }) => { s.disconnect(); router.push(`/match/${roomCode}`); });
     s.on('error-msg', (msg) => { alert(msg); s.disconnect(); });

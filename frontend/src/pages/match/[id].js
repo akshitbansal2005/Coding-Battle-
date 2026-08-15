@@ -351,7 +351,7 @@ export default function MatchRoom() {
   useEffect(() => {
     if (!roomCode || !user) return;
     const token = localStorage.getItem('token');
-    const s = io('http://localhost:5000', { auth: { token } });
+    const s = io(process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000', { auth: { token } });
 
     s.on('connect', () => {
       s.emit('join-private-room', { roomCode });

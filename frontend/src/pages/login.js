@@ -179,7 +179,7 @@ export default function Login() {
     password: '',
   });
   const [errorMsg, setErrorMsg] = useState('');
-  const { login, user, loading } = useAuth();
+  const { login, loginWithGoogle, user, loading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -212,6 +212,15 @@ export default function Login() {
       await login(formData.email, formData.password);
     } catch (err) {
       setErrorMsg(err.message || 'Login failed. Please check credentials.');
+    }
+  };
+
+  const handleGoogleLogin = async (accessToken) => {
+    try {
+      setErrorMsg('');
+      await loginWithGoogle(accessToken);
+    } catch (err) {
+      setErrorMsg(err.message || 'Google Login failed. Please check backend server.');
     }
   };
 
@@ -278,6 +287,7 @@ export default function Login() {
             formFields={formFields}
             goTo={goToForgotPassword}
             handleSubmit={handleSubmit}
+            onGoogleLogin={handleGoogleLogin}
           />
         </span>
       </section>

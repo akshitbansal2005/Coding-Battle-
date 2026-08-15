@@ -27,6 +27,11 @@ const userSchema = new mongoose.Schema(
       required: [true, 'Please enter a password'],
       minlength: [6, 'Password must be at least 6 characters'],
     },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     profilePicture: {
       type: String,
       default: '/avatars/default.png',

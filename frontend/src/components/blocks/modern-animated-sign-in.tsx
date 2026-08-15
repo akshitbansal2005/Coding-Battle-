@@ -1,4 +1,9 @@
 'use client';
+declare global {
+  interface Window {
+    google: any;
+  }
+}
 import {
   memo,
   ReactNode,
@@ -162,10 +167,60 @@ interface AuthTabsProps {
   };
   goTo: (event: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => void;
   handleSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onGoogleLogin?: (accessToken: string) => void;
 }
 
-export function AuthTabs({ formFields, goTo, handleSubmit }: AuthTabsProps) {
+export function AuthTabs({ formFields, goTo, handleSubmit, onGoogleLogin }: AuthTabsProps) {
   const [showPassword, setShowPassword] = useState(false);
+
+  const handleGoogleClick = () => {
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      alert("Google Client ID is not configured. Please define NEXT_PUBLIC_GOOGLE_CLIENT_ID in your frontend .env.local file.");
+      return;
+    }
+
+    const initializeAndLogin = () => {
+      if (!window.google) {
+        alert("Failed to load Google Sign-In SDK. Please check your internet connection.");
+        return;
+      }
+
+      try {
+        const client = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: 'openid email profile',
+          callback: (tokenResponse: any) => {
+            if (tokenResponse.error) {
+              console.error('Google Auth Error:', tokenResponse.error);
+              return;
+            }
+            if (tokenResponse.access_token) {
+              if (onGoogleLogin) {
+                onGoogleLogin(tokenResponse.access_token);
+              }
+            }
+          },
+        });
+        client.requestAccessToken();
+      } catch (err: any) {
+        console.error('Failed to initialize Google Token Client:', err);
+        alert('Error initializing Google login: ' + err.message);
+      }
+    };
+
+    if (!window.google) {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = initializeAndLogin;
+      script.onerror = () => alert("Could not load Google Sign-In SDK.");
+      document.body.appendChild(script);
+    } else {
+      initializeAndLogin();
+    }
+  };
 
   return (
     <div className="w-full max-w-md flex flex-col text-left relative">
@@ -182,6 +237,7 @@ export function AuthTabs({ formFields, goTo, handleSubmit }: AuthTabsProps) {
       {/* Google Login Option */}
       <button
         type="button"
+        onClick={handleGoogleClick}
         className="w-full py-3 rounded-xl border border-neutral-800 bg-[#080d19]/25 hover:bg-[#080d19]/60 text-white font-semibold text-sm flex items-center justify-center gap-3 transition-colors cursor-pointer mb-6"
       >
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">

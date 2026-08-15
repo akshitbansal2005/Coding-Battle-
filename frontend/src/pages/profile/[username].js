@@ -101,6 +101,11 @@ export default function Profile() {
               <p className="text-xs text-zinc-500 mt-1">
                 Member since {new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               </p>
+              {isOwnProfile && user.email && (
+                <p className="text-xs text-zinc-400 mt-1.5 font-mono">
+                  Email: {user.email}
+                </p>
+              )}
 
               {/* Platform links */}
               <div className="flex flex-wrap gap-2 mt-3">
