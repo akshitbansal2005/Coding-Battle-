@@ -10,6 +10,7 @@ export const useSocket = () => {
     const token = localStorage.getItem('token');
     if (!token) return;
 
+    let active = true;
     const socketInstance = io(BACKEND_SOCKET_URL, {
       auth: { token },
       reconnectionAttempts: 5,
@@ -24,9 +25,12 @@ export const useSocket = () => {
       console.error('Socket connection error:', err.message);
     });
 
-    setSocket(socketInstance);
+    Promise.resolve().then(() => {
+      if (active) setSocket(socketInstance);
+    });
 
     return () => {
+      active = false;
       socketInstance.disconnect();
     };
   }, []);

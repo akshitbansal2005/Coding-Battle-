@@ -5,6 +5,7 @@ node_modules/
 
 # Next.js & Build outputs
 .next/
+.netlify/
 out/
 build/
 dist/

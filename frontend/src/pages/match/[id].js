@@ -406,18 +406,29 @@ export default function MatchRoom() {
     s.on('room-error', (err) => { alert(err); router.push('/dashboard'); });
     s.on('error-msg',  (msg) => { alert(msg); router.push('/dashboard'); });
 
-    setSocket(s);
-    return () => s.disconnect();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setSocket(s);
+    });
+    return () => {
+      active = false;
+      s.disconnect();
+    };
   }, [roomCode, user]);
 
   // ── Set starter code when platform + language + problem are known ──────────
   useEffect(() => {
     if (!problem) return;
+    let active = true;
     const platform = settings?.platform || problem?.platform || 'Codeforces';
     const starter = getStarterCode(platform, language, problem);
-    setCode(starter);
-    setConsoleLogs([]);
-    setLastVerdict(null);
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setCode(starter);
+      setConsoleLogs([]);
+      setLastVerdict(null);
+    });
+    return () => { active = false; };
   }, [language, problem, settings]);
 
   // ── Lobby countdown ────────────────────────────────────────────────────────
@@ -441,16 +452,6 @@ export default function MatchRoom() {
       return () => clearInterval(interval);
     }
   }, [roomState, startTime, settings]);
-
-  // ── Keyboard shortcuts ─────────────────────────────────────────────────────
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); handleRun(); }
-      if (e.ctrlKey && e.shiftKey && e.key === 'Enter') { e.preventDefault(); handleSubmit(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [code, language]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   const handleEditorChange = useCallback((newCode) => {
@@ -527,6 +528,16 @@ export default function MatchRoom() {
       ]);
     });
   };
+
+  // ── Keyboard shortcuts ─────────────────────────────────────────────────────
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); handleRun(); }
+      if (e.ctrlKey && e.shiftKey && e.key === 'Enter') { e.preventDefault(); handleSubmit(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const handleForfeit = () => {
     if (confirm('Forfeit match? You will lose rating ELO.') && socket) {

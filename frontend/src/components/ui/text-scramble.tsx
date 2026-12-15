@@ -1,7 +1,7 @@
 "use client";
 
 import { type MotionProps, motion } from "motion/react";
-import { type JSX, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const DEFAULT_CHARS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -17,6 +17,18 @@ export type TextScrambleProps = {
   onScrambleComplete?: () => void;
 } & MotionProps;
 
+const MOTION_ELEMENTS: Record<string, React.ElementType> = {
+  p: motion.p,
+  span: motion.span,
+  div: motion.div,
+  h1: motion.h1,
+  h2: motion.h2,
+  h3: motion.h3,
+  h4: motion.h4,
+  label: motion.label,
+  a: motion.a,
+};
+
 export function TextScramble({
   children,
   duration = 0.8,
@@ -28,12 +40,16 @@ export function TextScramble({
   onScrambleComplete,
   ...props
 }: TextScrambleProps) {
-  const MotionComponent = motion.create(
-    Component as keyof JSX.IntrinsicElements,
-  );
+  const MotionComponent =
+    typeof Component === "string" && Component in MOTION_ELEMENTS
+      ? MOTION_ELEMENTS[Component]
+      : motion.p;
   const [scrambledText, setScrambledText] = useState<string | null>(null);
   const onScrambleCompleteRef = useRef(onScrambleComplete);
-  onScrambleCompleteRef.current = onScrambleComplete;
+
+  useEffect(() => {
+    onScrambleCompleteRef.current = onScrambleComplete;
+  }, [onScrambleComplete]);
 
   useEffect(() => {
     if (!trigger) return;

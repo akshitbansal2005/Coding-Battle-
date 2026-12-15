@@ -47,7 +47,10 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    if (!searchQuery.trim()) { setSearchResults([]); return; }
+    if (!searchQuery.trim()) {
+      const t = setTimeout(() => setSearchResults([]), 0);
+      return () => clearTimeout(t);
+    }
     const t = setTimeout(async () => {
       setSearchLoading(true);
       try {
@@ -66,7 +69,7 @@ export default function Dashboard() {
   const [timeLimit, setTimeLimit] = useState(30);
 
   const [inQueue, setInQueue] = useState(false);
-  const [socket, setSocket] = useState(null);
+  const socketRef = useRef(null);
   const [recentMatches, setRecentMatches] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [joinRoomCode, setJoinRoomCode] = useState('');
@@ -91,12 +94,15 @@ export default function Dashboard() {
     s.on('queue-status', () => {});
     s.on('match-found', ({ roomCode }) => { s.disconnect(); setInQueue(false); router.push(`/match/${roomCode}`); });
     s.on('error-msg', (msg) => { alert(msg); setInQueue(false); s.disconnect(); });
-    setSocket(s);
-    return () => s.disconnect();
+    socketRef.current = s;
+    return () => {
+      s.disconnect();
+      socketRef.current = null;
+    };
   }, [inQueue]);
 
   const handleCancelMatchmaking = () => {
-    if (socket) { socket.emit('leave-matchmaking'); socket.disconnect(); }
+    if (socketRef.current) { socketRef.current.emit('leave-matchmaking'); socketRef.current.disconnect(); }
     setInQueue(false);
   };
 
