@@ -10,6 +10,10 @@ The goal of this project is to make competitive programming more interactive by 
 
 - Real-time 1v1 coding battles
 - AI Bot opponent (AlphaCode_AI)
+- **Live AI Approach Coach** — diagnoses `Wrong Answer`, `Time Limit Exceeded`, and `Runtime Error` and explains how to pivot your approach
+- **Context-Aware Progressive Smart Hints** (Intuition → Approach → Step-by-Step Nudge)
+- **Personalized AI Training Recommendations** based on ELO, win rate, and topic history
+- **Post-Match AI Code Review** with time/space complexity analysis and problem-specific optimal solutions (Gemini-powered with heuristic fallback)
 - ELO-based matchmaking
 - Private rooms with invite codes
 - Dynamic ELO rating updates
@@ -96,6 +100,7 @@ Create a `.env` file:
 PORT=5000
 MONGO_URI=mongodb://127.0.0.1:27017/codearena
 JWT_SECRET=your_secret_key
+GEMINI_API_KEY=your_google_gemini_api_key   # Optional: enables live Gemini AI coaching
 ```
 
 Run the backend:
@@ -146,8 +151,24 @@ http://localhost:3000
 
 | Method | Route |
 |---------|-------|
+| GET | `/api/matches/recent` |
 | GET | `/api/matches/:id` |
-| GET | `/api/matches/user/:userId` |
+| POST | `/api/matches/analyze` |
+
+### AI Coach & Recommendations
+
+| Method | Route | Description |
+|---------|-------|-------------|
+| POST | `/api/ai/coach` | Diagnose Wrong Answer / TLE / Runtime Error & suggest approach changes |
+| POST | `/api/ai/hint` | Generate progressive context-aware hints (Levels 1–3) |
+| GET | `/api/ai/recommendations` | Personalized topic, difficulty & drill recommendations |
+
+---
+
+## ☁️ Deployment
+
+- **Frontend (Netlify):** Configured with static export (`output: 'export'` in `frontend/next.config.mjs`) and `frontend/netlify.toml`. Set `NEXT_PUBLIC_BACKEND_URL` to your deployed backend URL.
+- **Backend (Render / Railway):** Configured with `render.yaml` and `backend/Dockerfile` (Node 20 + Python 3). Set `MONGO_URI`, `JWT_SECRET`, and optionally `GEMINI_API_KEY`.
 
 ---
 
