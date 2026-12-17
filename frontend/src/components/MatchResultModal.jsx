@@ -38,6 +38,7 @@ export default function MatchResultModal({ result = {}, myId, userCode = '', lan
         code: userCode,
         language: selfStats.language || language,
         problemTitle: problem?.title || 'Competitive Problem',
+        problemDescription: problem?.description || '',
         difficulty: problem?.difficulty || 'Medium',
         topic: problem?.topic || 'General',
       });

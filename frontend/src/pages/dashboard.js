@@ -3,7 +3,7 @@ import DashboardLayout from '@/layouts/DashboardLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { io } from 'socket.io-client';
 import { useRouter } from 'next/router';
-import { Search, Bell, X, ChevronRight, Clock, ArrowRight, Loader2 } from 'lucide-react';
+import { Search, Bell, X, ChevronRight, Clock, ArrowRight, Loader2, Sparkles } from 'lucide-react';
 import { api } from '@/utils/api';
 import Link from 'next/link';
 
@@ -73,6 +73,8 @@ export default function Dashboard() {
   const [recentMatches, setRecentMatches] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [joinRoomCode, setJoinRoomCode] = useState('');
+  const [aiRecs, setAiRecs] = useState(null);
+  const [aiRecsLoading, setAiRecsLoading] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -85,6 +87,19 @@ export default function Dashboard() {
     };
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const fetchRecs = async () => {
+      setAiRecsLoading(true);
+      try {
+        const data = await api.get('/ai/recommendations');
+        setAiRecs(data);
+      } catch { /* silent */ }
+      finally { setAiRecsLoading(false); }
+    };
+    fetchRecs();
+  }, [user]);
 
   useEffect(() => {
     if (!inQueue) return;
@@ -120,10 +135,12 @@ export default function Dashboard() {
     router.push(`/match/${joinRoomCode.toUpperCase().trim()}`);
   };
 
-  const handleStartBotMatch = () => {
+  const handleStartBotMatch = (overrideDiff, overrideTopic) => {
     const token = localStorage.getItem('token');
     const s = io(process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000', { auth: { token } });
-    s.on('connect', () => s.emit('start-bot-match', { platform, difficulty, topic, timeLimit }));
+    const matchDifficulty = typeof overrideDiff === 'string' ? overrideDiff : difficulty;
+    const matchTopic = typeof overrideTopic === 'string' ? overrideTopic : topic;
+    s.on('connect', () => s.emit('start-bot-match', { platform, difficulty: matchDifficulty, topic: matchTopic, timeLimit }));
     s.once('private-room-created', ({ roomCode }) => { s.disconnect(); router.push(`/match/${roomCode}`); });
     s.on('error-msg', (msg) => { alert(msg); s.disconnect(); });
   };
@@ -409,6 +426,84 @@ export default function Dashboard() {
                     </div>
                   );
                 })
+              )}
+            </div>
+          </div>
+
+          {/* AI Training Recommendations */}
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <p className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+                <Sparkles size={13} className="text-cyan-400" />
+                AI Training Recommendations
+              </p>
+              {aiRecs?.recommendedDifficulty && (
+                <span className="text-[11px] font-mono text-cyan-300 border border-cyan-500/30 bg-cyan-500/10 rounded-md px-2 py-0.5">
+                  Target: {aiRecs.recommendedDifficulty}
+                </span>
+              )}
+            </div>
+
+            <div className="border border-cyan-500/20 bg-gradient-to-br from-cyan-950/20 via-[#0d0e14] to-indigo-950/20 rounded-xl p-5 space-y-4">
+              {aiRecsLoading ? (
+                <div className="flex items-center gap-2 text-xs text-zinc-400 py-4">
+                  <Loader2 size={14} className="animate-spin text-cyan-400" />
+                  <span>Analyzing your match history &amp; rating...</span>
+                </div>
+              ) : aiRecs ? (
+                <>
+                  <p className="text-sm text-zinc-200 leading-relaxed">{aiRecs.summary}</p>
+
+                  {aiRecs.focusTopics?.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] text-zinc-500 mr-1">Focus topics:</span>
+                      {aiRecs.focusTopics.map((t) => (
+                        <button
+                          key={t}
+                          onClick={() => handleStartBotMatch(aiRecs.recommendedDifficulty, t)}
+                          className="text-xs px-2.5 py-1 rounded-md bg-white/5 hover:bg-cyan-500/15 border border-white/10 hover:border-cyan-500/40 text-zinc-200 hover:text-cyan-300 transition-colors cursor-pointer"
+                          title={`Practice ${t} vs AI Bot`}
+                        >
+                          {t} →
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {aiRecs.actionableTips?.length > 0 && (
+                    <ul className="space-y-1.5 border-t border-white/5 pt-3">
+                      {aiRecs.actionableTips.map((tip, i) => (
+                        <li key={i} className="text-xs text-zinc-400 flex items-start gap-2">
+                          <span className="text-cyan-400 font-bold">•</span>
+                          <span>{tip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {aiRecs.recommendedProblems?.length > 0 && (
+                    <div className="border-t border-white/5 pt-3 space-y-2">
+                      <p className="text-[11px] text-zinc-500 uppercase tracking-wider font-mono">Recommended Drills</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {aiRecs.recommendedProblems.map((prob) => (
+                          <button
+                            key={prob._id}
+                            onClick={() => handleStartBotMatch(prob.difficulty, prob.topic)}
+                            className="flex items-center justify-between p-3 rounded-lg bg-black/30 hover:bg-cyan-500/10 border border-white/8 hover:border-cyan-500/30 text-left transition-all cursor-pointer group"
+                          >
+                            <div className="min-w-0 pr-2">
+                              <p className="text-xs font-medium text-white group-hover:text-cyan-300 truncate">{prob.title}</p>
+                              <p className="text-[11px] text-zinc-500">{prob.topic} • {prob.difficulty}</p>
+                            </div>
+                            <ArrowRight size={13} className="text-zinc-500 group-hover:text-cyan-300 shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-zinc-500">Sign in to unlock personalized AI training recommendations.</p>
               )}
             </div>
           </div>

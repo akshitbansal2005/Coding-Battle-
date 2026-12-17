@@ -52,13 +52,14 @@ export const getMatchDetails = async (req, res) => {
  * @access  Private
  */
 export const analyzeMatchCode = async (req, res) => {
-  const { code, language, problemTitle, difficulty, topic } = req.body;
+  const { code, language, problemTitle, problemDescription, difficulty, topic } = req.body;
 
   try {
     const analysis = await analyzeCodeSubmission({
       code,
       language,
       problemTitle,
+      problemDescription,
       difficulty,
       topic,
     });

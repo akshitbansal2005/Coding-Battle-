@@ -11,6 +11,7 @@ import { handleSocketEvents } from './socket/socketHandler.js';
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import matchRoutes from './routes/matchRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
 
 dotenv.config();
 
@@ -36,6 +37,7 @@ connectDB().then(() => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/matches', matchRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Socket.io handlers
 handleSocketEvents(io);

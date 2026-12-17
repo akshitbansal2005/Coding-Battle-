@@ -6,9 +6,10 @@ import Editor from '@monaco-editor/react';
 import {
   Play, Send, Clock, Cpu, Terminal, ChevronDown, ChevronUp,
   Maximize2, Minimize2, RotateCcw, CheckCircle2, XCircle, AlertCircle,
-  Code2, FileText, Lightbulb, Users
+  Code2, FileText, Lightbulb, Users, Sparkles, Bot, Compass, AlertTriangle
 } from 'lucide-react';
 import MatchResultModal from '@/components/MatchResultModal';
+import { api } from '@/utils/api';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Language config — same editor for LeetCode & Codeforces,
@@ -297,6 +298,14 @@ export default function MatchRoom() {
   // Hints reveal state
   const [revealedHints, setRevealedHints] = useState({});
 
+  // AI Coach & Smart Hint state
+  const [lastFailedCase, setLastFailedCase] = useState(null);
+  const [aiCoachData, setAiCoachData] = useState(null);
+  const [aiCoachLoading, setAiCoachLoading] = useState(false);
+  const [aiHintData, setAiHintData] = useState(null);
+  const [aiHintLoading, setAiHintLoading] = useState(false);
+  const [aiHintLevel, setAiHintLevel] = useState(1);
+
   // Match result & refs
   const [matchResult, setMatchResult] = useState(null);
   const typingTimeoutRef = useRef(null);
@@ -487,6 +496,8 @@ export default function MatchRoom() {
       const total  = data.totalCount  ?? 0;
       const v = data.verdict;
       setLastVerdict(v);
+      const failed = Array.isArray(data.results) ? data.results.find(r => r.status !== 'Passed') : null;
+      setLastFailedCase(failed || null);
       setConsoleLogs(prev => [
         ...prev,
         {
@@ -516,6 +527,8 @@ export default function MatchRoom() {
       }
       const v = data.verdict;
       setLastVerdict(v);
+      const failed = Array.isArray(data.results) ? data.results.find(r => r.status !== 'Passed') : null;
+      setLastFailedCase(failed || null);
       setConsoleLogs(prev => [
         ...prev,
         {
@@ -527,6 +540,56 @@ export default function MatchRoom() {
         }
       ]);
     });
+  };
+
+  const handleAskAiCoach = async (verdictOverride) => {
+    setProblemTab('coach');
+    setActiveTab('problem');
+    setAiCoachLoading(true);
+    try {
+      const data = await api.post('/ai/coach', {
+        code,
+        language,
+        problemTitle: problem?.title,
+        problemDescription: problem?.description,
+        constraints: problem?.constraints,
+        difficulty: problem?.difficulty,
+        topic: problem?.topic,
+        verdict: verdictOverride || lastVerdict || 'Wrong Answer',
+        failedCase: lastFailedCase,
+      });
+      setAiCoachData(data);
+    } catch (err) {
+      setAiCoachData({
+        diagnosis: err.message || 'Could not reach AI Coach.',
+        approachChange: 'Review your logic against the constraints and test with custom stdin.',
+        edgeCasesToCheck: [],
+        stepByStepFix: [],
+      });
+    } finally {
+      setAiCoachLoading(false);
+    }
+  };
+
+  const handleGetSmartHint = async (levelToFetch = aiHintLevel) => {
+    setAiHintLoading(true);
+    try {
+      const data = await api.post('/ai/hint', {
+        code,
+        language,
+        problemTitle: problem?.title,
+        problemDescription: problem?.description,
+        difficulty: problem?.difficulty,
+        topic: problem?.topic,
+        hintLevel: levelToFetch,
+      });
+      setAiHintData(data);
+      setAiHintLevel(Math.min(3, levelToFetch + 1));
+    } catch (err) {
+      console.error('AI Hint error:', err);
+    } finally {
+      setAiHintLoading(false);
+    }
   };
 
   // ── Keyboard shortcuts ─────────────────────────────────────────────────────
@@ -835,8 +898,9 @@ export default function MatchRoom() {
             {/* Problem panel sub-tabs */}
             <div className="flex border-b border-white/[0.08] shrink-0 bg-[#090a12]">
               {[
-                { id: 'description', icon: <FileText size={13} />, label: 'Problem Statement' },
+                { id: 'description', icon: <FileText size={13} />, label: 'Problem' },
                 { id: 'hints',       icon: <Lightbulb size={13} />, label: `Hints (${problem.hints?.length || 0})` },
+                { id: 'coach',       icon: <Sparkles size={13} />, label: 'AI Coach' },
               ].map(tab => (
                 <button
                   key={tab.id}
@@ -960,6 +1024,112 @@ export default function MatchRoom() {
                   )}
                 </div>
               )}
+
+              {problemTab === 'coach' && (
+                <div className="flex flex-col gap-5">
+                  {/* Coach Header Banner */}
+                  <div className="bg-gradient-to-br from-cyan-500/10 via-blue-500/5 to-purple-500/10 border border-cyan-500/30 rounded-2xl p-4">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2">
+                        <Bot size={16} className="text-cyan-400" />
+                        <span className="text-xs font-black font-mono text-white uppercase tracking-wider">AI Approach Coach</span>
+                      </div>
+                      {aiCoachData?.aiPowered && (
+                        <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                          Gemini Powered
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed mb-3">
+                      Stuck on a Wrong Answer or TLE? Let AI diagnose your current code and show you how to pivot your approach.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => handleAskAiCoach()}
+                        disabled={aiCoachLoading}
+                        className="flex-1 min-w-[150px] py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-[11px] font-extrabold font-mono uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        <Compass size={13} />
+                        {aiCoachLoading ? 'Analyzing Code...' : (lastVerdict && lastVerdict !== 'Accepted' ? `Diagnose ${lastVerdict}` : 'Analyze My Approach')}
+                      </button>
+                      <button
+                        onClick={() => handleGetSmartHint(aiHintData ? aiHintLevel : 1)}
+                        disabled={aiHintLoading}
+                        className="py-2 px-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-300 text-[11px] font-extrabold font-mono uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        <Sparkles size={13} />
+                        {aiHintLoading ? 'Thinking...' : (aiHintData ? `Hint Lv.${aiHintLevel}` : 'Smart Hint')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Progressive Smart Hint Card */}
+                  {aiHintData && (
+                    <div className="bg-purple-500/5 border border-purple-500/30 rounded-2xl p-4 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black font-mono text-purple-300 uppercase tracking-wider">
+                          Smart Hint Level {aiHintData.level} • {aiHintData.title}
+                        </span>
+                        <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">
+                          {aiHintData.patternTag}
+                        </span>
+                      </div>
+                      <p className="text-[12px] text-zinc-200 leading-relaxed">{aiHintData.hint}</p>
+                    </div>
+                  )}
+
+                  {/* Wrong-Answer / Approach Diagnosis */}
+                  {aiCoachData && (
+                    <div className="space-y-4">
+                      <div className="bg-rose-500/5 border border-rose-500/25 rounded-2xl p-4">
+                        <h4 className="text-[10px] font-black text-rose-400 font-mono uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                          <AlertTriangle size={12} /> What Went Wrong
+                        </h4>
+                        <p className="text-[12px] text-zinc-200 leading-relaxed">{aiCoachData.diagnosis}</p>
+                      </div>
+
+                      <div className="bg-cyan-500/5 border border-cyan-500/25 rounded-2xl p-4">
+                        <h4 className="text-[10px] font-black text-cyan-400 font-mono uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                          <Compass size={12} /> How to Change Your Approach
+                        </h4>
+                        <p className="text-[12px] text-zinc-200 leading-relaxed">{aiCoachData.approachChange}</p>
+                      </div>
+
+                      {aiCoachData.edgeCasesToCheck?.length > 0 && (
+                        <div className="bg-amber-500/5 border border-amber-500/25 rounded-2xl p-4">
+                          <h4 className="text-[10px] font-black text-amber-400 font-mono uppercase tracking-wider mb-2">
+                            Edge Cases to Test
+                          </h4>
+                          <ul className="space-y-1.5">
+                            {aiCoachData.edgeCasesToCheck.map((ec, i) => (
+                              <li key={i} className="text-[11px] text-zinc-300 flex items-start gap-2">
+                                <span className="text-amber-400 font-bold">•</span>
+                                <span>{ec}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {aiCoachData.stepByStepFix?.length > 0 && (
+                        <div className="bg-emerald-500/5 border border-emerald-500/25 rounded-2xl p-4">
+                          <h4 className="text-[10px] font-black text-emerald-400 font-mono uppercase tracking-wider mb-2">
+                            Next Steps
+                          </h4>
+                          <ol className="space-y-1.5">
+                            {aiCoachData.stepByStepFix.map((step, i) => (
+                              <li key={i} className="text-[11px] text-zinc-300 flex items-start gap-2">
+                                <span className="text-emerald-400 font-mono font-bold">{i + 1}.</span>
+                                <span>{step}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1059,6 +1229,15 @@ export default function MatchRoom() {
                     {consoleOpen ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
                   </button>
                   {lastVerdict && <VerdictBadge verdict={lastVerdict} />}
+                  {lastVerdict && lastVerdict !== 'Accepted' && (
+                    <button
+                      onClick={() => handleAskAiCoach(lastVerdict)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-[10px] font-mono font-extrabold uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                      <Sparkles size={11} />
+                      Ask AI Coach
+                    </button>
+                  )}
                 </div>
 
                 <button
@@ -1101,6 +1280,112 @@ export default function MatchRoom() {
                         </span>
                       </div>
                     ))
+                  )}
+                </div>
+              )}
+
+              {problemTab === 'coach' && (
+                <div className="flex flex-col gap-5">
+                  {/* Coach Header Banner */}
+                  <div className="bg-gradient-to-br from-cyan-500/10 via-blue-500/5 to-purple-500/10 border border-cyan-500/30 rounded-2xl p-4">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2">
+                        <Bot size={16} className="text-cyan-400" />
+                        <span className="text-xs font-black font-mono text-white uppercase tracking-wider">AI Approach Coach</span>
+                      </div>
+                      {aiCoachData?.aiPowered && (
+                        <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                          Gemini Powered
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed mb-3">
+                      Stuck on a Wrong Answer or TLE? Let AI diagnose your current code and show you how to pivot your approach.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => handleAskAiCoach()}
+                        disabled={aiCoachLoading}
+                        className="flex-1 min-w-[150px] py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-[11px] font-extrabold font-mono uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        <Compass size={13} />
+                        {aiCoachLoading ? 'Analyzing Code...' : (lastVerdict && lastVerdict !== 'Accepted' ? `Diagnose ${lastVerdict}` : 'Analyze My Approach')}
+                      </button>
+                      <button
+                        onClick={() => handleGetSmartHint(aiHintData ? aiHintLevel : 1)}
+                        disabled={aiHintLoading}
+                        className="py-2 px-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-300 text-[11px] font-extrabold font-mono uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        <Sparkles size={13} />
+                        {aiHintLoading ? 'Thinking...' : (aiHintData ? `Hint Lv.${aiHintLevel}` : 'Smart Hint')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Progressive Smart Hint Card */}
+                  {aiHintData && (
+                    <div className="bg-purple-500/5 border border-purple-500/30 rounded-2xl p-4 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black font-mono text-purple-300 uppercase tracking-wider">
+                          Smart Hint Level {aiHintData.level} • {aiHintData.title}
+                        </span>
+                        <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">
+                          {aiHintData.patternTag}
+                        </span>
+                      </div>
+                      <p className="text-[12px] text-zinc-200 leading-relaxed">{aiHintData.hint}</p>
+                    </div>
+                  )}
+
+                  {/* Wrong-Answer / Approach Diagnosis */}
+                  {aiCoachData && (
+                    <div className="space-y-4">
+                      <div className="bg-rose-500/5 border border-rose-500/25 rounded-2xl p-4">
+                        <h4 className="text-[10px] font-black text-rose-400 font-mono uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                          <AlertTriangle size={12} /> What Went Wrong
+                        </h4>
+                        <p className="text-[12px] text-zinc-200 leading-relaxed">{aiCoachData.diagnosis}</p>
+                      </div>
+
+                      <div className="bg-cyan-500/5 border border-cyan-500/25 rounded-2xl p-4">
+                        <h4 className="text-[10px] font-black text-cyan-400 font-mono uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                          <Compass size={12} /> How to Change Your Approach
+                        </h4>
+                        <p className="text-[12px] text-zinc-200 leading-relaxed">{aiCoachData.approachChange}</p>
+                      </div>
+
+                      {aiCoachData.edgeCasesToCheck?.length > 0 && (
+                        <div className="bg-amber-500/5 border border-amber-500/25 rounded-2xl p-4">
+                          <h4 className="text-[10px] font-black text-amber-400 font-mono uppercase tracking-wider mb-2">
+                            Edge Cases to Test
+                          </h4>
+                          <ul className="space-y-1.5">
+                            {aiCoachData.edgeCasesToCheck.map((ec, i) => (
+                              <li key={i} className="text-[11px] text-zinc-300 flex items-start gap-2">
+                                <span className="text-amber-400 font-bold">•</span>
+                                <span>{ec}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {aiCoachData.stepByStepFix?.length > 0 && (
+                        <div className="bg-emerald-500/5 border border-emerald-500/25 rounded-2xl p-4">
+                          <h4 className="text-[10px] font-black text-emerald-400 font-mono uppercase tracking-wider mb-2">
+                            Next Steps
+                          </h4>
+                          <ol className="space-y-1.5">
+                            {aiCoachData.stepByStepFix.map((step, i) => (
+                              <li key={i} className="text-[11px] text-zinc-300 flex items-start gap-2">
+                                <span className="text-emerald-400 font-mono font-bold">{i + 1}.</span>
+                                <span>{step}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
